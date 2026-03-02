@@ -1,0 +1,25 @@
+{
+  "name": "cc-web",
+  "version": "1.0.0",
+  "description": "How often does Claude Code use web search? Session adoption rate, WebSearch vs WebFetch split, and per-project breakdown.",
+  "type": "module",
+  "bin": {
+    "cc-web": "./cli.mjs"
+  },
+  "scripts": {
+    "start": "node cli.mjs"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "ai",
+    "developer-tools",
+    "analytics",
+    "web-search"
+  ],
+  "author": "yurukusa",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

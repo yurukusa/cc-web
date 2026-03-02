@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>cc-web — Claude Code web search usage</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: 'SF Mono', 'Consolas', 'Cascadia Code', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+  h1 { font-size: 1.5rem; color: #7ee787; margin-bottom: 6px; }
+  .subtitle { color: #8b949e; font-size: 0.875rem; margin-bottom: 32px; }
+
+  .drop-zone {
+    border: 2px dashed #30363d;
+    border-radius: 12px;
+    padding: 48px 64px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    max-width: 480px;
+    width: 100%;
+    margin-bottom: 32px;
+  }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: #7ee787; background: rgba(126,231,135,0.05); }
+  .drop-text { color: #8b949e; font-size: 0.875rem; line-height: 1.6; }
+  .drop-text strong { color: #c9d1d9; }
+  #file-input { display: none; }
+
+  .result { display: none; max-width: 620px; width: 100%; }
+  .result.visible { display: block; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .card-title { color: #8b949e; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (min-width: 500px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+  .stat-item { text-align: center; }
+  .stat-val { font-size: 1.2rem; color: #7ee787; font-weight: 700; }
+  .stat-lbl { font-size: 0.68rem; color: #8b949e; margin-top: 2px; }
+
+  .adoption-badge {
+    text-align: center;
+    padding: 12px;
+    background: rgba(126,231,135,0.1);
+    border: 1px solid rgba(126,231,135,0.3);
+    border-radius: 6px;
+    margin-top: 16px;
+    font-size: 0.9rem;
+    color: #7ee787;
+  }
+
+  .split-row { display: flex; gap: 12px; margin-top: 16px; }
+  .split-item { flex: 1; background: #0d1117; border-radius: 6px; padding: 10px; text-align: center; }
+  .split-val { font-size: 1rem; color: #7ee787; font-weight: 600; }
+  .split-lbl { font-size: 0.68rem; color: #8b949e; margin-top: 2px; }
+
+  .bar-chart { font-size: 0.78rem; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .bar-label { width: 56px; text-align: right; color: #8b949e; flex-shrink: 0; }
+  .bar-label-wide { width: 160px; text-align: right; color: #c9d1d9; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; height: 14px; background: #21262d; border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #7ee787; border-radius: 3px; transition: width 0.5s ease; }
+  .bar-count { width: 72px; color: #8b949e; text-align: right; flex-shrink: 0; font-size: 0.72rem; }
+
+  .section-title { color: #8b949e; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; margin-top: 16px; }
+  .section-title:first-child { margin-top: 0; }
+
+  .reset-btn { margin-top: 16px; background: none; border: 1px solid #30363d; color: #8b949e; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 0.8rem; display: block; width: 100%; transition: all 0.2s; }
+  .reset-btn:hover { border-color: #7ee787; color: #7ee787; }
+  .footer { color: #8b949e; font-size: 0.75rem; text-align: center; margin-top: 12px; }
+  .footer a { color: #7ee787; text-decoration: none; }
+  .footer a:hover { text-decoration: underline; }
+  .progress { color: #8b949e; font-size: 0.8rem; text-align: center; margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>🌐 cc-web</h1>
+<p class="subtitle">How often does Claude Code use web search?</p>
+
+<div class="drop-zone" id="drop-zone">
+  <div style="font-size:2.5rem;margin-bottom:12px;">📁</div>
+  <div class="drop-text">
+    <strong>Drop your ~/.claude folder here</strong><br>
+    or click to select<br><br>
+    Reads session file content.<br>
+    Nothing is uploaded.
+  </div>
+  <input type="file" id="file-input" webkitdirectory multiple accept=".jsonl">
+</div>
+<div class="progress" id="progress"></div>
+
+<div class="result" id="result">
+  <div class="card">
+    <div class="card-title">Web Usage Summary</div>
+    <div class="stats-grid">
+      <div class="stat-item"><div class="stat-val" id="stat-sessions">—</div><div class="stat-lbl">total sessions</div></div>
+      <div class="stat-item"><div class="stat-val" id="stat-web-sessions">—</div><div class="stat-lbl">sessions w/ web</div></div>
+      <div class="stat-item"><div class="stat-val" id="stat-total">—</div><div class="stat-lbl">total web calls</div></div>
+      <div class="stat-item"><div class="stat-val" id="stat-avg">—</div><div class="stat-lbl">avg per web session</div></div>
+      <div class="stat-item"><div class="stat-val" id="stat-peak">—</div><div class="stat-lbl">peak (1 session)</div></div>
+      <div class="stat-item"><div class="stat-val" id="stat-rate">—</div><div class="stat-lbl">adoption rate</div></div>
+    </div>
+    <div class="split-row">
+      <div class="split-item">
+        <div class="split-val" id="split-search">—</div>
+        <div class="split-lbl">WebSearch calls</div>
+      </div>
+      <div class="split-item">
+        <div class="split-val" id="split-fetch">—</div>
+        <div class="split-lbl">WebFetch calls</div>
+      </div>
+    </div>
+    <div class="adoption-badge" id="adoption-badge">—</div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Web calls per session (sessions with web)</div>
+    <div class="bar-chart" id="dist-chart"></div>
+    <div class="section-title">By project (top 8, by calls)</div>
+    <div class="bar-chart" id="proj-chart"></div>
+  </div>
+
+  <button class="reset-btn" id="reset-btn">← Analyze another folder</button>
+</div>
+
+<div class="footer">
+  <a href="https://github.com/yurukusa/cc-web" target="_blank">cc-web</a> ·
+  Part of <a href="https://yurukusa.github.io/cc-toolkit/" target="_blank">cc-toolkit</a> · 55 free tools for Claude Code
+</div>
+
+<script>
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const resultEl = document.getElementById('result');
+const resetBtn = document.getElementById('reset-btn');
+const progressEl = document.getElementById('progress');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); processFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', () => processFiles(fileInput.files));
+resetBtn.addEventListener('click', () => {
+  resultEl.classList.remove('visible');
+  dropZone.style.display = '';
+  fileInput.value = '';
+  progressEl.textContent = '';
+});
+
+async function processFiles(files) {
+  const mainFiles = Array.from(files).filter(f => {
+    const p = f.webkitRelativePath || f.name;
+    return p.endsWith('.jsonl') && !p.includes('/subagents/');
+  });
+
+  if (!mainFiles.length) { alert('No session files found.'); return; }
+  dropZone.style.display = 'none';
+
+  function projectName(webkitPath) {
+    const parts = webkitPath.split('/');
+    const projIdx = parts.indexOf('projects');
+    if (projIdx >= 0 && parts[projIdx + 1]) {
+      const dir = parts[projIdx + 1];
+      const stripped = dir.replace(/^-home-[^-]+/, '').replace(/^-/, '');
+      return stripped || '~/ (home)';
+    }
+    return 'unknown';
+  }
+
+  let totalSessions = mainFiles.length;
+  let totalWebSearch = 0, totalWebFetch = 0;
+  let webSessions = 0, peakCalls = 0;
+  const dist = { '1-2': 0, '3-10': 0, '11-50': 0, '51+': 0 };
+  const byProj = {};
+
+  for (let i = 0; i < mainFiles.length; i++) {
+    if (i % 10 === 0) {
+      progressEl.textContent = `Scanning ${i + 1} / ${mainFiles.length}...`;
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const f = mainFiles[i];
+    const text = await f.text();
+    const ws = (text.match(/"WebSearch"/g) || []).length;
+    const wf = (text.match(/"WebFetch"/g) || []).length;
+    const total = ws + wf;
+    totalWebSearch += ws;
+    totalWebFetch += wf;
+    if (total > 0) {
+      webSessions++;
+      if (total > peakCalls) peakCalls = total;
+      if (total <= 2)       dist['1-2']++;
+      else if (total <= 10) dist['3-10']++;
+      else if (total <= 50) dist['11-50']++;
+      else                  dist['51+']++;
+    }
+    const proj = projectName(f.webkitRelativePath || f.name);
+    if (!byProj[proj]) byProj[proj] = { sessions: 0, web: 0, calls: 0 };
+    byProj[proj].sessions++;
+    if (total > 0) { byProj[proj].web++; byProj[proj].calls += total; }
+  }
+
+  progressEl.textContent = '';
+  const totalWeb = totalWebSearch + totalWebFetch;
+  const adoptionRate = (webSessions / totalSessions * 100).toFixed(1);
+  const avgPerWeb = webSessions > 0 ? (totalWeb / webSessions).toFixed(1) : '0';
+
+  document.getElementById('stat-sessions').textContent = totalSessions.toLocaleString();
+  document.getElementById('stat-web-sessions').textContent = webSessions.toLocaleString();
+  document.getElementById('stat-total').textContent = totalWeb.toLocaleString();
+  document.getElementById('stat-avg').textContent = avgPerWeb;
+  document.getElementById('stat-peak').textContent = peakCalls;
+  document.getElementById('stat-rate').textContent = adoptionRate + '%';
+  document.getElementById('split-search').textContent = totalWebSearch.toLocaleString() +
+    (totalWeb > 0 ? ` (${(totalWebSearch/totalWeb*100).toFixed(0)}%)` : '');
+  document.getElementById('split-fetch').textContent = totalWebFetch.toLocaleString() +
+    (totalWeb > 0 ? ` (${(totalWebFetch/totalWeb*100).toFixed(0)}%)` : '');
+  document.getElementById('adoption-badge').textContent =
+    `${adoptionRate}% of sessions made web calls · ${(100 - parseFloat(adoptionRate)).toFixed(1)}% ran entirely offline`;
+
+  // dist chart
+  const maxDist = Math.max(...Object.values(dist), 1);
+  document.getElementById('dist-chart').innerHTML = Object.entries(dist).map(([label, count]) => {
+    const pct = webSessions > 0 ? (count / webSessions * 100).toFixed(1) : '0.0';
+    return `<div class="bar-row">
+      <div class="bar-label">${label}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(count/maxDist*100).toFixed(1)}%"></div></div>
+      <div class="bar-count">${count} (${pct}%)</div>
+    </div>`;
+  }).join('');
+
+  // proj chart
+  const projs = Object.entries(byProj).filter(([,d]) => d.web > 0)
+    .sort((a,b) => b[1].calls - a[1].calls).slice(0, 8);
+  const maxProj = projs[0]?.[1].calls || 1;
+  document.getElementById('proj-chart').innerHTML = projs.map(([name, d]) => {
+    const rate = d.sessions > 0 ? (d.web / d.sessions * 100).toFixed(0) : '0';
+    return `<div class="bar-row">
+      <div class="bar-label-wide">${name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(d.calls/maxProj*100).toFixed(1)}%"></div></div>
+      <div class="bar-count">${d.calls} / ${rate}%</div>
+    </div>`;
+  }).join('');
+
+  resultEl.classList.add('visible');
+}
+</script>
+</body>
+</html>

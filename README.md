@@ -54,4 +54,4 @@ Drop your `~/.claude` folder into [cc-web on the web](https://yurukusa.github.io
 
 ---
 
-Part of [cc-toolkit](https://yurukusa.github.io/cc-toolkit/) — 56 free tools for Claude Code
+Part of [cc-toolkit](https://yurukusa.github.io/cc-toolkit/) — 60 free tools for Claude Code
